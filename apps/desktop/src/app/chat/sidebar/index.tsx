@@ -2025,16 +2025,19 @@ export function ChatSidebar({
             {/* Running: conversations actively working right now, across every
                 channel. Sits between pins and the feed so a background job in
                 Telegram is one glance away instead of buried under newer
-                finished chats in the recency window. */}
-            {!trimmedQuery && overviewMode && runningSessions.length > 0 && (
+                finished chats in the recency window. Always rendered — an
+                absent section reads as "the feature is gone", not "idle". */}
+            {!trimmedQuery && overviewMode && (
               <SidebarSessionsSection
                 activeSessionId={activeSidebarSessionId}
                 card={cardRows}
                 contentClassName="flex flex-col gap-px rounded-lg pb-2 pt-1"
-                emptyState={null}
+                emptyState={
+                  <div className="px-3 py-1.5 text-xs text-(--ui-text-tertiary)">{s.overviewRunningEmpty}</div>
+                }
                 grouping="none"
                 label={s.overviewRunning}
-                labelMeta={runningSessions.length}
+                labelMeta={String(runningSessions.length)}
                 onArchiveSession={onArchiveSession}
                 onBranchSession={onBranchSession}
                 onDeleteSession={onDeleteSession}
