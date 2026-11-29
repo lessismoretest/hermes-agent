@@ -3224,6 +3224,7 @@ export const en: Translations = {
     pinned: 'Pinned',
     overview: 'Inbox',
     overviewLatest: 'Latest',
+    overviewRunning: 'Running',
     overviewEmpty: 'No recent messages from your channels',
     overviewHint: 'Recent conversations across every channel',
     sessions: 'Sessions',

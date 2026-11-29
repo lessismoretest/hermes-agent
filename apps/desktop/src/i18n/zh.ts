@@ -3129,6 +3129,7 @@ export const zhOverrides = {
     pinned: '已置顶',
     overview: '收件箱',
     overviewLatest: '最新消息',
+    overviewRunning: '运行中',
     overviewEmpty: '暂无来自其他渠道的消息',
     overviewHint: '所有渠道的最新会话都在这里',
     sessions: '会话',

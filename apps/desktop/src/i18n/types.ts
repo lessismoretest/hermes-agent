@@ -2833,6 +2833,7 @@ export interface Translations extends NoticeTranslations {
      *  every messaging platform, pins above. */
     overview: string
     overviewLatest: string
+    overviewRunning: string
     overviewEmpty: string
     overviewHint: string
     sessions: string

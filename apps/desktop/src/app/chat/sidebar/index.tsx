@@ -1601,7 +1601,28 @@ export function ChatSidebar({
   }, [overviewMode, sortedSessions, visibleMessagingSessions, isPinnedSession])
 
   const [inboxLimit, setInboxLimit] = useState(INBOX_INITIAL_ROWS)
-  const inboxRows = useMemo(() => inboxSessions.slice(0, inboxLimit), [inboxSessions, inboxLimit])
+
+  // "Running" gets its own section above the feed: a conversation that is
+  // actively working is the one thing worth finding without reading titles,
+  // and the feed's recency window would otherwise bury it behind newer
+  // finished chats. Gated on the same `dotStates` the row's dot paints, so the
+  // section and the dot can never disagree.
+  const runningSessions = useMemo(
+    () => (overviewMode ? inboxSessions.filter(session => sessionStatusBucket(dotStates[session.id]) === 'working') : []),
+    [overviewMode, inboxSessions, dotStates]
+  )
+
+  const inboxFeed = useMemo(() => {
+    if (!runningSessions.length) {
+      return inboxSessions
+    }
+
+    const running = new Set(runningSessions.map(session => session.id))
+
+    return inboxSessions.filter(session => !running.has(session.id))
+  }, [inboxSessions, runningSessions])
+
+  const inboxRows = useMemo(() => inboxFeed.slice(0, inboxLimit), [inboxFeed, inboxLimit])
   // The rail is always on now: icons live in their own 48px column and the
   // list column beside it never disappears. Kept as a constant so the row
   // styling below stays a single, readable switch.
@@ -2001,6 +2022,35 @@ export function ChatSidebar({
 
             {!trimmedQuery && (!overviewMode || pinnedSessions.length > 0) && pinnedSection}
 
+            {/* Running: conversations actively working right now, across every
+                channel. Sits between pins and the feed so a background job in
+                Telegram is one glance away instead of buried under newer
+                finished chats in the recency window. */}
+            {!trimmedQuery && overviewMode && runningSessions.length > 0 && (
+              <SidebarSessionsSection
+                activeSessionId={activeSidebarSessionId}
+                card={cardRows}
+                contentClassName="flex flex-col gap-px rounded-lg pb-2 pt-1"
+                emptyState={null}
+                grouping="none"
+                label={s.overviewRunning}
+                labelMeta={runningSessions.length}
+                onArchiveSession={onArchiveSession}
+                onBranchSession={onBranchSession}
+                onDeleteSession={onDeleteSession}
+                onResumeSession={onResumeSession}
+                onToggle={() => undefined}
+                onTogglePin={pinSession}
+                onToggleUnread={toggleUnread}
+                open
+                pinned={false}
+                preserveOrder
+                rootClassName="shrink-0 p-0 pb-1"
+                sessions={runningSessions}
+                showProfileTags={showAllProfiles}
+              />
+            )}
+
             {/* Inbox: the same conversation list every channel feeds, newest
                 first. Pins render above it (they are already cross-channel),
                 so this section is "everything else by last activity" — which
@@ -2017,11 +2067,11 @@ export function ChatSidebar({
                   </div>
                 }
                 footer={
-                  inboxSessions.length > inboxRows.length ? (
+                  inboxFeed.length > inboxRows.length ? (
                     <SidebarLoadMoreRow
                       loading={false}
                       onClick={() => setInboxLimit(limit => limit + INBOX_LOAD_STEP)}
-                      step={Math.min(INBOX_LOAD_STEP, inboxSessions.length - inboxRows.length)}
+                      step={Math.min(INBOX_LOAD_STEP, inboxFeed.length - inboxRows.length)}
                     />
                   ) : null
                 }
