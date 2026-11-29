@@ -50,7 +50,11 @@ const DEFAULT_PREFS: NativeNotificationPrefs = {
   enabled: true,
   kinds: {
     approval: true,
-    backgroundDone: true,
+    // Off by default: a background process finishing is rarely the moment the
+    // user cares about (probe runs, builds, one-shot curls all end here), and
+    // several of them stack up while the turn they belong to is still running.
+    // The turn's own completion is what gets announced.
+    backgroundDone: false,
     credits: true,
     input: true,
     plugin: true,

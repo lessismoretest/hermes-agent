@@ -356,7 +356,11 @@ export function reconcileBackgroundProcesses(sid: string, procs: GatewayProcessE
 
   for (const [id, item] of fresh) {
     if (item.state !== 'running' && prevState.get(id) === 'running') {
-      let body = item.title
+      // One line, capped: the notification is a pointer, not the transcript.
+      // A long `bash -lc '…'` rendered in full pushed the "what finished"
+      // part off the banner.
+      const command = item.title.split('\n')[0]
+      let body = command.length > 90 ? `${command.slice(0, 87)}…` : command
 
       if (item.exitCode !== undefined) {
         body += ` (exit ${item.exitCode})`
