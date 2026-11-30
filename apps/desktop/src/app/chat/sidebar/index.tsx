@@ -1604,7 +1604,10 @@ export function ChatSidebar({
   // activity so "who spoke last" is the sort the user came here for.
   const overviewMode = railScope === 'overview'
 
-  const inboxSessions = useMemo(() => {
+  // Every conversation the inbox knows about, pins included — the tab counts
+  // and the per-tab views are ranges over this list, not over the stacked
+  // overview below.
+  const allInboxSessions = useMemo(() => {
     if (!overviewMode) {
       return []
     }
@@ -1615,7 +1618,7 @@ export function ChatSidebar({
     for (const session of [...sortedSessions, ...visibleMessagingSessions]) {
       const key = sessionPinId(session)
 
-      if (seen.has(key) || isPinnedSession(session)) {
+      if (seen.has(key)) {
         continue
       }
 
@@ -1624,7 +1627,16 @@ export function ChatSidebar({
     }
 
     return rows.sort((a, b) => sessionTime(b) - sessionTime(a))
-  }, [overviewMode, sortedSessions, visibleMessagingSessions, isPinnedSession])
+  }, [overviewMode, sortedSessions, visibleMessagingSessions])
+
+  // The stacked overview renders Pinned as its own section above, so the feed
+  // and the two status sections drop pinned rows there — a conversation shows
+  // once per column. A tab is a different lens: it has no Pinned section to
+  // carry a pinned runner or a pinned unread, so its own view keeps them.
+  const inboxSessions = useMemo(
+    () => allInboxSessions.filter(session => !isPinnedSession(session)),
+    [allInboxSessions, isPinnedSession]
+  )
 
   const [inboxLimit, setInboxLimit] = useState(INBOX_INITIAL_ROWS)
   // Not persisted: "all" is the resting state, and reopening the app onto a
@@ -1636,9 +1648,21 @@ export function ChatSidebar({
   // and the feed's recency window would otherwise bury it behind newer
   // finished chats. Gated on the same `dotStates` the row's dot paints, so the
   // section and the dot can never disagree.
+  //
+  // `runningAll` is the full set (pins included) and feeds the tab count; the
+  // section itself drops pinned rows in the stacked overview, where Pinned
+  // already renders them, but keeps them under its own tab — that tab has no
+  // Pinned section, so a pinned runner would otherwise vanish from the very
+  // view that claims to list everything running.
+  const runningAll = useMemo(
+    () =>
+      overviewMode ? allInboxSessions.filter(session => sessionStatusBucket(dotStates[session.id]) === 'working') : [],
+    [overviewMode, allInboxSessions, dotStates]
+  )
+
   const runningSessions = useMemo(
-    () => (overviewMode ? inboxSessions.filter(session => sessionStatusBucket(dotStates[session.id]) === 'working') : []),
-    [overviewMode, inboxSessions, dotStates]
+    () => (inboxTab === 'all' ? runningAll.filter(session => !isPinnedSession(session)) : runningAll),
+    [inboxTab, runningAll, isPinnedSession]
   )
 
   // "Unread" — conversations whose latest turn landed while you were somewhere
@@ -1646,23 +1670,19 @@ export function ChatSidebar({
   // did I miss?" without scanning the whole feed, and it spans every channel
   // because the dot does. Same source as the dot (`dotState === 'unread'`) so
   // the two can never disagree: the backend's persisted flag and the live edge
-  // both feed it, and a running session outranks unread there already. Pinned
-  // and running rows are claimed above, so no conversation renders twice in
-  // one column. Hidden at zero on purpose: an empty "Unread" header is noise,
-  // unlike Running, whose absence would read as a missing feature. Opening a
-  // row acks its watermark, so the section empties itself as you work.
-  const unreadSessions = useMemo(() => {
-    if (!overviewMode) {
-      return []
-    }
+  // both feed it, and a running session outranks unread there already. Running
+  // and unread are mutually exclusive states, so no overlap to de-dup beyond
+  // the pinned rows — dropped in the overview, kept under their own tab, same
+  // rule as Running. Hidden at zero; opening a row acks its watermark.
+  const unreadAll = useMemo(
+    () => (overviewMode ? allInboxSessions.filter(session => dotStates[session.id] === 'unread') : []),
+    [overviewMode, allInboxSessions, dotStates]
+  )
 
-    const claimed = new Set([
-      ...pinnedSessions.map(session => session.id),
-      ...runningSessions.map(session => session.id)
-    ])
-
-    return inboxSessions.filter(session => !claimed.has(session.id) && dotStates[session.id] === 'unread')
-  }, [overviewMode, dotStates, inboxSessions, pinnedSessions, runningSessions])
+  const unreadSessions = useMemo(
+    () => (inboxTab === 'all' ? unreadAll.filter(session => !isPinnedSession(session)) : unreadAll),
+    [inboxTab, unreadAll, isPinnedSession]
+  )
 
   const inboxFeed = useMemo(() => {
     if (!runningSessions.length && !unreadSessions.length) {
@@ -2051,10 +2071,10 @@ export function ChatSidebar({
             <div className="flex items-center gap-0.5 rounded-md border border-(--ui-stroke-tertiary) p-0.5">
               {(
                 [
-                  ['all', s.overviewAll, inboxSessions.length],
+                  ['all', s.overviewAll, allInboxSessions.length],
                   ['pinned', s.pinned, pinnedSessions.length],
-                  ['running', s.overviewRunning, runningSessions.length],
-                  ['unread', s.overviewUnread, unreadSessions.length]
+                  ['running', s.overviewRunning, runningAll.length],
+                  ['unread', s.overviewUnread, unreadAll.length]
                 ] as const
               ).map(([id, label, count]) => (
                 <button
