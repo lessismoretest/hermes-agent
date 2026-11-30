@@ -126,9 +126,7 @@ import {
   $sessions,
   $sessionsLoadError,
   $sessionsLoading,
-  $unreadFinishedSessionIds,
   markAllSessionsRead,
-  sessionMatchesStoredId,
   sessionPinId
 } from '@/store/session'
 import { $sessionDotStateById, sessionStatusBucket } from '@/store/session-dot-state'
@@ -507,8 +505,31 @@ export function ChatSidebar({
   const sessionsLoading = useStore($sessionsLoading)
   const sessionsLoadError = useStore($sessionsLoadError)
   const sessionProfilesTruncated = useStore($sessionProfilesTruncated)
-  const unreadIds = useStore($unreadFinishedSessionIds)
-  const unreadCount = unreadIds.length
+  // Both unread surfaces read ONE state: the same `$sessionDotStateById` the
+  // row's dot paints, which merges the live edge with the backend's persisted
+  // `unread` flag. Counting the transient atom alone missed every session the
+  // backend had flagged — the dot lit up, this count and the section stayed
+  // empty. Duplicated lineage ids collapse on sessionPinId.
+  const unreadCount = useMemo(() => {
+    const seen = new Set<string>()
+    let count = 0
+
+    for (const row of [...sessions, ...cronSessions, ...messagingSessions]) {
+      const key = sessionPinId(row)
+
+      if (seen.has(key)) {
+        continue
+      }
+
+      seen.add(key)
+
+      if (dotStates[row.id] === 'unread') {
+        count += 1
+      }
+    }
+
+    return count
+  }, [sessions, cronSessions, messagingSessions, dotStates])
   const profiles = useStore($profiles)
   const profileScope = useStore($profileScope)
   const activeConnectionId = useStore($activeConnectionId)
@@ -1623,11 +1644,13 @@ export function ChatSidebar({
   // "Unread" — conversations whose latest turn landed while you were somewhere
   // else. The per-row dot already flags each one; this section answers "what
   // did I miss?" without scanning the whole feed, and it spans every channel
-  // because `$unreadFinishedSessionIds` does. Pinned and running rows are
-  // claimed above, so no conversation renders twice in one column. Hidden at
-  // zero on purpose: an empty "Unread" header is noise, unlike Running, whose
-  // absence would read as a missing feature. Opening a row acks its watermark,
-  // so the section empties itself as you work through it.
+  // because the dot does. Same source as the dot (`dotState === 'unread'`) so
+  // the two can never disagree: the backend's persisted flag and the live edge
+  // both feed it, and a running session outranks unread there already. Pinned
+  // and running rows are claimed above, so no conversation renders twice in
+  // one column. Hidden at zero on purpose: an empty "Unread" header is noise,
+  // unlike Running, whose absence would read as a missing feature. Opening a
+  // row acks its watermark, so the section empties itself as you work.
   const unreadSessions = useMemo(() => {
     if (!overviewMode) {
       return []
@@ -1638,11 +1661,8 @@ export function ChatSidebar({
       ...runningSessions.map(session => session.id)
     ])
 
-    return inboxSessions.filter(
-      session =>
-        !claimed.has(session.id) && unreadIds.some(id => id === session.id || sessionMatchesStoredId(session, id))
-    )
-  }, [overviewMode, unreadIds, inboxSessions, pinnedSessions, runningSessions])
+    return inboxSessions.filter(session => !claimed.has(session.id) && dotStates[session.id] === 'unread')
+  }, [overviewMode, dotStates, inboxSessions, pinnedSessions, runningSessions])
 
   const inboxFeed = useMemo(() => {
     if (!runningSessions.length && !unreadSessions.length) {
