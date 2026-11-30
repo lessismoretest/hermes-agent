@@ -2120,9 +2120,17 @@ export function ChatSidebar({
             {/* Running: conversations actively working right now, across every
                 channel. Sits between pins and the feed so a background job in
                 Telegram is one glance away instead of buried under newer
-                finished chats in the recency window. Always rendered — an
-                absent section reads as "the feature is gone", not "idle". */}
-            {!trimmedQuery && overviewMode && showRunningSegment && (
+                finished chats in the recency window.
+
+                Hidden when empty, same as Unread: two sections that look alike
+                must vanish alike, or the column reads as inconsistent. The one
+                exception is its own tab — then the section stays and shows the
+                empty line, because a tab that paints nothing at all reads as
+                broken. */}
+            {!trimmedQuery &&
+              overviewMode &&
+              showRunningSegment &&
+              (runningSessions.length > 0 || inboxTab === 'running') && (
               <SidebarSessionsSection
                 activeSessionId={activeSidebarSessionId}
                 card={cardRows}
