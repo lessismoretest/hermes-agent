@@ -2835,6 +2835,8 @@ export interface Translations extends NoticeTranslations {
     overviewLatest: string
     overviewRunning: string
     overviewRunningEmpty: string
+    overviewUnread: string
+    overviewUnreadEmpty: string
     overviewEmpty: string
     overviewHint: string
     sessions: string

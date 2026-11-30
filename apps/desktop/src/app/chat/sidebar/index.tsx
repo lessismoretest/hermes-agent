@@ -128,6 +128,7 @@ import {
   $sessionsLoading,
   $unreadFinishedSessionIds,
   markAllSessionsRead,
+  sessionMatchesStoredId,
   sessionPinId
 } from '@/store/session'
 import { $sessionDotStateById, sessionStatusBucket } from '@/store/session-dot-state'
@@ -503,7 +504,8 @@ export function ChatSidebar({
   const sessionsLoading = useStore($sessionsLoading)
   const sessionsLoadError = useStore($sessionsLoadError)
   const sessionProfilesTruncated = useStore($sessionProfilesTruncated)
-  const unreadCount = useStore($unreadFinishedSessionIds).length
+  const unreadIds = useStore($unreadFinishedSessionIds)
+  const unreadCount = unreadIds.length
   const profiles = useStore($profiles)
   const profileScope = useStore($profileScope)
   const activeConnectionId = useStore($activeConnectionId)
@@ -1612,15 +1614,39 @@ export function ChatSidebar({
     [overviewMode, inboxSessions, dotStates]
   )
 
+  // "Unread" — conversations whose latest turn landed while you were somewhere
+  // else. The per-row dot already flags each one; this section answers "what
+  // did I miss?" without scanning the whole feed, and it spans every channel
+  // because `$unreadFinishedSessionIds` does. Pinned and running rows are
+  // claimed above, so no conversation renders twice in one column. Hidden at
+  // zero on purpose: an empty "Unread" header is noise, unlike Running, whose
+  // absence would read as a missing feature. Opening a row acks its watermark,
+  // so the section empties itself as you work through it.
+  const unreadSessions = useMemo(() => {
+    if (!overviewMode) {
+      return []
+    }
+
+    const claimed = new Set([
+      ...pinnedSessions.map(session => session.id),
+      ...runningSessions.map(session => session.id)
+    ])
+
+    return inboxSessions.filter(
+      session =>
+        !claimed.has(session.id) && unreadIds.some(id => id === session.id || sessionMatchesStoredId(session, id))
+    )
+  }, [overviewMode, unreadIds, inboxSessions, pinnedSessions, runningSessions])
+
   const inboxFeed = useMemo(() => {
-    if (!runningSessions.length) {
+    if (!runningSessions.length && !unreadSessions.length) {
       return inboxSessions
     }
 
-    const running = new Set(runningSessions.map(session => session.id))
+    const claimed = new Set([...runningSessions, ...unreadSessions].map(session => session.id))
 
-    return inboxSessions.filter(session => !running.has(session.id))
-  }, [inboxSessions, runningSessions])
+    return inboxSessions.filter(session => !claimed.has(session.id))
+  }, [inboxSessions, runningSessions, unreadSessions])
 
   const inboxRows = useMemo(() => inboxFeed.slice(0, inboxLimit), [inboxFeed, inboxLimit])
   // The rail is always on now: icons live in their own 48px column and the
@@ -2050,6 +2076,34 @@ export function ChatSidebar({
                 preserveOrder
                 rootClassName="shrink-0 p-0 pb-1"
                 sessions={runningSessions}
+                showProfileTags={showAllProfiles}
+              />
+            )}
+
+            {/* Unread: finished conversations the user hasn't looked at yet,
+                across every channel — the "what did I miss?" row. Hidden at
+                zero; opening a session acks it out of this section. */}
+            {!trimmedQuery && overviewMode && unreadSessions.length > 0 && (
+              <SidebarSessionsSection
+                activeSessionId={activeSidebarSessionId}
+                card={cardRows}
+                contentClassName="flex flex-col gap-px rounded-lg pb-2 pt-1"
+                emptyState={null}
+                grouping="none"
+                label={s.overviewUnread}
+                labelMeta={String(unreadSessions.length)}
+                onArchiveSession={onArchiveSession}
+                onBranchSession={onBranchSession}
+                onDeleteSession={onDeleteSession}
+                onResumeSession={onResumeSession}
+                onToggle={() => undefined}
+                onTogglePin={pinSession}
+                onToggleUnread={toggleUnread}
+                open
+                pinned={false}
+                preserveOrder
+                rootClassName="shrink-0 p-0 pb-1"
+                sessions={unreadSessions}
                 showProfileTags={showAllProfiles}
               />
             )}

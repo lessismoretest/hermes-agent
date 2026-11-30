@@ -3226,6 +3226,8 @@ export const en: Translations = {
     overviewLatest: 'Latest',
     overviewRunning: 'Running',
     overviewRunningEmpty: 'Nothing running right now',
+    overviewUnread: 'Unread',
+    overviewUnreadEmpty: 'Nothing unread',
     overviewEmpty: 'No recent messages from your channels',
     overviewHint: 'Recent conversations across every channel',
     sessions: 'Sessions',

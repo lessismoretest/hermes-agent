@@ -3131,6 +3131,8 @@ export const zhOverrides = {
     overviewLatest: '最新消息',
     overviewRunning: '运行中',
     overviewRunningEmpty: '暂无运行中的会话',
+    overviewUnread: '未读',
+    overviewUnreadEmpty: '暂无未读会话',
     overviewEmpty: '暂无来自其他渠道的消息',
     overviewHint: '所有渠道的最新会话都在这里',
     sessions: '会话',
