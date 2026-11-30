@@ -3224,6 +3224,7 @@ export const en: Translations = {
     pinned: 'Pinned',
     overview: 'Inbox',
     overviewLatest: 'Latest',
+    overviewAll: 'All',
     overviewRunning: 'Running',
     overviewRunningEmpty: 'Nothing running right now',
     overviewUnread: 'Unread',

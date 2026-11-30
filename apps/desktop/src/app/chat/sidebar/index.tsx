@@ -211,6 +211,9 @@ const NON_SESSION_LOAD_STEP = 10
 const INBOX_INITIAL_ROWS = 30
 const INBOX_LOAD_STEP = 30
 
+// Inbox filter tabs: one range at a time, or all four segments stacked.
+type InboxTab = 'all' | 'pinned' | 'running' | 'unread'
+
 // How long after connecting to warm the project tree for someone who isn't in
 // the grouped view. Long enough that the flat list — the thing actually on
 // screen — has the connection to itself first.
@@ -1603,6 +1606,9 @@ export function ChatSidebar({
   }, [overviewMode, sortedSessions, visibleMessagingSessions, isPinnedSession])
 
   const [inboxLimit, setInboxLimit] = useState(INBOX_INITIAL_ROWS)
+  // Not persisted: "all" is the resting state, and reopening the app onto a
+  // filtered inbox reads as conversations having gone missing.
+  const [inboxTab, setInboxTab] = useState<InboxTab>('all')
 
   // "Running" gets its own section above the feed: a conversation that is
   // actively working is the one thing worth finding without reading titles,
@@ -1647,6 +1653,13 @@ export function ChatSidebar({
 
     return inboxSessions.filter(session => !claimed.has(session.id))
   }, [inboxSessions, runningSessions, unreadSessions])
+
+  // Which segment each tab shows. "all" stacks every section — the overview
+  // you scroll — while a named tab narrows the column to that one range.
+  const showPinnedSegment = inboxTab === 'all' || inboxTab === 'pinned'
+  const showRunningSegment = inboxTab === 'all' || inboxTab === 'running'
+  const showUnreadSegment = inboxTab === 'all' || inboxTab === 'unread'
+  const showFeedSegment = inboxTab === 'all'
 
   const inboxRows = useMemo(() => inboxFeed.slice(0, inboxLimit), [inboxFeed, inboxLimit])
   // The rail is always on now: icons live in their own 48px column and the
@@ -2010,6 +2023,40 @@ export function ChatSidebar({
           </div>
         )}
 
+        {/* Range tabs: 全部 / 已置顶 / 运行中 / 未读. The stacked overview is
+            still the default — these only narrow the column, so scanning down
+            four sections is never the price of finding one of them. */}
+        {showSessionSections && railScope !== 'cron' && overviewMode && (
+          <div className="shrink-0 px-2 pb-2">
+            <div className="flex items-center gap-0.5 rounded-md border border-(--ui-stroke-tertiary) p-0.5">
+              {(
+                [
+                  ['all', s.overviewAll, inboxSessions.length],
+                  ['pinned', s.pinned, pinnedSessions.length],
+                  ['running', s.overviewRunning, runningSessions.length],
+                  ['unread', s.overviewUnread, unreadSessions.length]
+                ] as const
+              ).map(([id, label, count]) => (
+                <button
+                  aria-pressed={inboxTab === id}
+                  className={cn(
+                    'flex h-6 min-w-0 flex-1 items-center justify-center gap-1 rounded border border-transparent px-1 text-[0.6875rem] font-medium transition-colors duration-100 ease-out hover:text-foreground hover:transition-none [-webkit-app-region:no-drag]',
+                    inboxTab === id
+                      ? 'border-(--ui-stroke-tertiary) bg-(--ui-control-active-background) text-foreground'
+                      : 'text-(--ui-text-tertiary)'
+                  )}
+                  key={id}
+                  onClick={() => setInboxTab(id)}
+                  type="button"
+                >
+                  <span className="truncate">{label}</span>
+                  {count > 0 && <span className="tabular-nums opacity-55">{count}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {showSessionSections && railScope !== 'cron' && (
           <div
             className={cn('flex min-h-0 flex-1 flex-col pb-1.75', SCROLL_Y, SCROLL_GUTTER)}
@@ -2046,14 +2093,16 @@ export function ChatSidebar({
               />
             )}
 
-            {!trimmedQuery && (!overviewMode || pinnedSessions.length > 0) && pinnedSection}
+            {!trimmedQuery &&
+              (!overviewMode || (showPinnedSegment && (pinnedSessions.length > 0 || inboxTab === 'pinned'))) &&
+              pinnedSection}
 
             {/* Running: conversations actively working right now, across every
                 channel. Sits between pins and the feed so a background job in
                 Telegram is one glance away instead of buried under newer
                 finished chats in the recency window. Always rendered — an
                 absent section reads as "the feature is gone", not "idle". */}
-            {!trimmedQuery && overviewMode && (
+            {!trimmedQuery && overviewMode && showRunningSegment && (
               <SidebarSessionsSection
                 activeSessionId={activeSidebarSessionId}
                 card={cardRows}
@@ -2083,12 +2132,14 @@ export function ChatSidebar({
             {/* Unread: finished conversations the user hasn't looked at yet,
                 across every channel — the "what did I miss?" row. Hidden at
                 zero; opening a session acks it out of this section. */}
-            {!trimmedQuery && overviewMode && unreadSessions.length > 0 && (
+            {!trimmedQuery && overviewMode && showUnreadSegment && (unreadSessions.length > 0 || inboxTab === 'unread') && (
               <SidebarSessionsSection
                 activeSessionId={activeSidebarSessionId}
                 card={cardRows}
                 contentClassName="flex flex-col gap-px rounded-lg pb-2 pt-1"
-                emptyState={null}
+                emptyState={
+                  <div className="px-3 py-1.5 text-xs text-(--ui-text-tertiary)">{s.overviewUnreadEmpty}</div>
+                }
                 grouping="none"
                 label={s.overviewUnread}
                 labelMeta={String(unreadSessions.length)}
@@ -2113,7 +2164,7 @@ export function ChatSidebar({
                 so this section is "everything else by last activity" — which
                 is exactly what the channel views show one platform at a
                 time. */}
-            {!trimmedQuery && overviewMode && (
+            {!trimmedQuery && overviewMode && showFeedSegment && (
               <SidebarSessionsSection
                 activeSessionId={activeSidebarSessionId}
                 card={cardRows}
