@@ -2060,7 +2060,7 @@ export function ChatSidebar({
                 <button
                   aria-pressed={inboxTab === id}
                   className={cn(
-                    'flex h-6 min-w-0 flex-1 items-center justify-center gap-1 rounded border border-transparent px-1 text-[0.6875rem] font-medium transition-colors duration-100 ease-out hover:text-foreground hover:transition-none [-webkit-app-region:no-drag]',
+                    'flex h-6 min-w-0 flex-1 items-center justify-center gap-0.5 rounded border border-transparent px-0.5 text-[0.625rem] font-medium transition-colors duration-100 ease-out hover:text-foreground hover:transition-none [-webkit-app-region:no-drag]',
                     inboxTab === id
                       ? 'border-(--ui-stroke-tertiary) bg-(--ui-control-active-background) text-foreground'
                       : 'text-(--ui-text-tertiary)'
